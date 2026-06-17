@@ -1,0 +1,7 @@
+[project]
+title = Plot SDK
+version = 0.0.0
+[bootstrap]
+main_collection = /main/main.collectionc
+[library]
+include_dirs = plot
