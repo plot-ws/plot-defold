@@ -60,6 +60,30 @@ end
 Supported types: `"number"`, `"vec2"`, `"vec3"`, `"quat"`; vector/quat values
 are `{ x =, y =, z =[, w =] }` tables. Paths support a single-level `*` wildcard.
 
+### Rewind / point sampling
+
+Sample interpolated state at an arbitrary past server time — the rendering-side
+analogue of the server's `ctx.rewindTo` (e.g. client-side hit detection). Pure
+read: it never touches the frame loop or correction state.
+
+```lua
+-- at_server_ts is in the server time domain; convert a client time with
+-- now - room:server_clock_offset().
+local past = now - room:server_clock_offset() - 120 -- 120ms ago
+
+-- One path: returns { x =, y = } for vec2, or nil when `past` is outside the
+-- buffer's retained horizon.
+local p1 = room:sample_at("players.p1.position", "vec2", past)
+
+-- Wildcard: a table keyed by resolved path, or nil.
+local all = room:sample_at("players.*.position", "vec2", past)
+
+-- Bind once, read many paths at the same frozen instant:
+local r = room:rewind_to(past)
+local shooter = r:sample("players.p1.position", "vec2")
+local target = r:sample("players.p2.position", "vec2")
+```
+
 ## Client-side prediction (v1g)
 
 Apply local inputs immediately and reconcile against the server's

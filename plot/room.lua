@@ -10,6 +10,7 @@ local M = {}
 local snapshot_buffer = require("plot.interpolation.snapshot_buffer")
 local server_clock = require("plot.interpolation.server_clock")
 local interpolator_mod = require("plot.interpolation.interpolator")
+local sampler = require("plot.interpolation.sampler")
 local predictor_mod = require("plot.prediction.predictor")
 local correction_track = require("plot.prediction.correction_track")
 
@@ -228,6 +229,31 @@ function M.new(player_id, transport)
         end
         table.insert(self._interpolators,
             interpolator_mod.new(path, interp_type, render_delay or 100, self._buffer))
+    end
+
+    -- Sample interpolated state at a single path at an arbitrary past server
+    -- timestamp — the rendering-side analogue of the server's `ctx.rewindTo`.
+    -- Reuses the same buffer + lerp + wildcard resolver as the live frame loop;
+    -- pure read, never touches the frame loop or correction state.
+    --
+    -- `at_server_ts` is in the server time domain (same as snapshot ts); convert
+    -- a client time with `client_now - room:server_clock_offset()`. Returns a
+    -- single value for a plain path, a table keyed by resolved path for a "*"
+    -- wildcard, or nil when `at_server_ts` is outside the buffer's horizon.
+    self.sample_at = function(_, path, interp_type, at_server_ts)
+        return sampler.sample_at(self._buffer, path, interp_type, at_server_ts)
+    end
+
+    -- Bind a rewind handle to a fixed past server timestamp so callers can read
+    -- several paths at one frozen instant via handle:sample(path, type). Thin
+    -- wrapper over the same buffer lookup + lerp as sample_at.
+    self.rewind_to = function(_, at_server_ts)
+        return sampler.rewind(self._buffer, at_server_ts)
+    end
+
+    -- Current median client->server clock offset (client_now - server_ts).
+    self.server_clock_offset = function(_)
+        return self._clock:offset()
     end
 
     self.set_adaptive_smoothing = function(_, opts)
