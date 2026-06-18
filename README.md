@@ -32,6 +32,53 @@ client:join({ room_code = "LOBBY1" }, function(err, room)
 end)
 ```
 
+## Interpolation (v1f)
+
+Smoothly render remote state by interpolating between server snapshots:
+
+```lua
+room:interpolate("players.*.position", "vec2", 100)
+room:on("frame", function(interpolated, ts)
+    for path, value in pairs(interpolated) do
+        render_at(path, value)
+    end
+end)
+
+room:set_adaptive_smoothing({ enabled = true, gain = 1.0, max_extra_ms = 100 })
+```
+
+Drive frames from your script's `update(dt)` by calling `room:tick_frame(now)`
+once per frame (`now` is wall-clock ms, the same domain as the server's
+`state-*` timestamps; omit it to use the SDK's own clock):
+
+```lua
+function update(self, dt)
+    self.room:tick_frame()
+end
+```
+
+Supported types: `"number"`, `"vec2"`, `"vec3"`, `"quat"`; vector/quat values
+are `{ x =, y =, z =[, w =] }` tables. Paths support a single-level `*` wildcard.
+
+## Client-side prediction (v1g)
+
+Apply local inputs immediately and reconcile against the server's
+authoritative state. The engine cannot run your server handler, so you supply
+a deterministic `predict_fn(state, input, player) -> state`:
+
+```lua
+room:attach_prediction(initial_state, function(state, input, player)
+    return reduce(state, input, player)
+end)
+
+room:predict("players.me.position", "vec2", 100)
+room:on("predicted", function(state, ts, drift) render(state) end)
+room:send_predicted({ move = "left" }) -- optimistic; carries _seq upstream
+
+local pos = room:corrected_state_table()["players.me.position"]
+local state = room:predicted_state()
+```
+
 ## Protocol
 
 `plot/protocol.lua` is generated from `packages/protocol/codegen/`. Do
@@ -40,4 +87,5 @@ extension.
 
 ## CI
 
-`defold-ci.yml` runs Defold's headless `bob.jar` build on push + PR.
+`defold-ci.yml` runs a `luac -p` syntax check and `luacheck` (lint) over
+`sdks/defold` on push + PR.
