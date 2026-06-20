@@ -8,7 +8,7 @@ Add as a project dependency in `game.project`:
 
 ```
 [project]
-dependencies = https://github.com/plot-ws/plot/archive/main.zip
+dependencies = https://github.com/plot-ws/plot-defold/archive/main.zip
 ```
 
 The `plot/` directory becomes available as `require("plot.plot")`.
