@@ -123,3 +123,8 @@ extension.
 
 `defold-ci.yml` runs a `luac -p` syntax check and `luacheck` (lint) over
 `sdks/defold` on push + PR.
+
+## Full documentation
+
+This README is the quickstart. For concepts, guides, and the server handler
+reference, see the full docs: **https://docs.plot.ws/sdks/defold**
